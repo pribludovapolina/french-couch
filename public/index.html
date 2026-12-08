@@ -813,7 +813,7 @@ const dueCards = () => { const p = reviewPool(); return p.old.concat(p.fresh); }
 /* ---------------- plan data ---------------- */
 let DATA = null, DAYS = {}, LEX = {}, TRS = {}, UNITS = {}, DATA_ERR = false, dataLoading = null;
 // Месяцы плана по порядку. Файл следующего месяца может ещё не существовать — тогда он просто пропускается.
-const MONTH_FILES = ['data/month1.json', 'data/month2.json'];
+const MONTH_FILES = ['data/month1.json', 'data/month2.json', 'data/month3.json'];
 function ensureData() {
   if (DATA || dataLoading) return;
   DATA_ERR = false;
@@ -1276,7 +1276,7 @@ const STEP_RENDER = {
   observe: (day) => renderObserve(day),
   sprint: (day) => renderSprint(day),
   course: (day, step) => el('div', {},
-    el('a', { class: 'btn big primary', href: step.url, target: '_blank', rel: 'noopener' }, el('span', { class: 'linkcard' }, el('span', { class: 'fr', text: 'La grammaire en A2' }), el('span', { class: 'sub', text: 'TV5MONDE · ' + step.stage + ' · откроется сайт TV5' })), ICON.out()),
+    el('a', { class: 'btn big primary', href: step.url, target: '_blank', rel: 'noopener' }, el('span', { class: 'linkcard' }, el('span', { class: 'fr', text: step.name || 'La grammaire en A2' }), el('span', { class: 'sub', text: 'TV5MONDE · ' + step.stage + ' · откроется сайт TV5' })), ICON.out()),
     el('p', { class: 'lead small', text: step.task })),
   wtext: (day, step) => renderWeekText(day, step),
   wrap: (day) => renderWrap(day),
@@ -1296,19 +1296,20 @@ const STEP_RENDER = {
   exercises: (day) => day.exercises ? renderExercises(day) : el('div', {}, pending(), planBlock(day)),
   listening: (day, step) => el('div', {},
     el('div', { class: 'stack' }, (step.items || []).map(it => el('div', { class: 'listen-item' },
-      el('a', { class: 'btn big', href: it.url, target: '_blank', rel: 'noopener' }, el('span', { class: 'linkcard' }, el('span', { class: 'fr', text: it.title }), el('span', { class: 'sub', text: it.src + ' · ' + it.dur + ' · откроется YouTube' })), ICON.out()),
+      el('a', { class: 'btn big', href: it.url, target: '_blank', rel: 'noopener' }, el('span', { class: 'linkcard' }, el('span', { class: 'fr', text: it.title }), el('span', { class: 'sub', text: it.src + ' · ' + it.dur + ' · откроется ' + (it.site || 'YouTube') })), ICON.out()),
       el('p', { class: 'lead small', text: it.task }),
       it.quiz ? quizBlock(day, it.quiz, it.topicQuiz ? 'Проверь себя по теме видео' : 'Вопросы после просмотра') : null))),
     wordCatcher(day, 'Слова из эпизода')),
   pimsleur: (day, step) => renderPimsleur(day, step),
   drill: (day) => renderDrill(day),
   reading: (day, step) => el('div', {},
-    el('p', { class: 'lead' }, 'Сегодня: Le Petit Prince, ', el('b', { text: 'главы ' + step.chapters }), '. Сначала пробеги словарик, потом читай и отвечай на вопросы.'),
+    el('p', { class: 'lead' }, 'Сегодня: ' + (step.book || 'Le Petit Prince') + ', ', el('b', { text: step.part || 'главы ' + step.chapters }), '. Сначала пробеги словарик, потом читай и отвечай на вопросы.'),
     step.gloss ? glossBlock(day, step) : null,
-    el('a', { class: 'btn', href: step.url, target: '_blank', rel: 'noopener', style: 'margin-top:14px' }, 'Открыть книгу (PDF)', ICON.out()),
-    step.quiz ? quizBlock(day, step.quiz, 'Вопросы по главам ' + step.chapters) : null,
+    el('a', { class: 'btn', href: step.url, target: '_blank', rel: 'noopener', style: 'margin-top:14px' }, step.label || 'Открыть книгу (PDF)', ICON.out()),
+    step.task ? el('p', { class: 'lead small', text: step.task }) : null,
+    step.quiz ? quizBlock(day, step.quiz, step.part ? 'Вопросы по тексту' : 'Вопросы по главам ' + step.chapters) : null,
     el('details', { class: 'history' }, el('summary', { text: 'Читать с кликабельными словами (вставить текст глав)' }),
-      pastedReader(day, 'reading', null, 'Скопируй текст глав из PDF и вставь сюда — слова станут кликабельными, текст сохранится на всех устройствах.'))),
+      pastedReader(day, 'reading', null, 'Скопируй текст из книги и вставь сюда — слова станут кликабельными, текст сохранится на всех устройствах.'))),
   song: (day, step) => pastedReader(day, 'song', el('div', {},
     el('p', { class: 'lead' }, step.song ? el('b', { class: 'fr', text: step.song }) : null, step.song ? '. ' : '', step.task),
     el('div', { class: 'line', style: 'margin-top:12px' },
@@ -1616,7 +1617,10 @@ function pauseNotice(day) {
 }
 function unitHead(day) {
   const u = UNITS[day.unit];
-  if (!u) return day.intro ? el('div', { class: 'notice' }, el('p', { text: day.intro })) : null;
+  const intro = day.intro ? el('div', { class: 'notice' }, el('p', { text: day.intro })) : null;
+  if (!u) return intro;
+  // Повторение и симуляция в конце месяца: день юнита со своим вступлением.
+  if (intro) return intro;
   if (!day.unitStart) return el('p', { class: 'small muted', style: 'margin:14px 0 0' }, 'Юнит ' + u.id + ' · ', el('span', { class: 'fr', text: u.name }), ' · ' + u.situation);
   return el('section', { class: 'panel unit' },
     el('div', { class: 'funlabel', text: 'Юнит ' + u.id + ' · открытие недели' }),
@@ -1637,7 +1641,7 @@ function renderDoc(day) {
   const wrap = el('div', {}, el('p', { class: 'lead', text: d.who }));
   if (d.pre) wrap.append(quizBlock(day, [d.pre], 'До текста'));
   if (d.video) wrap.append(el('div', { class: 'listen-item', style: 'margin-top:14px' },
-    el('a', { class: 'btn big', href: d.video.url, target: '_blank', rel: 'noopener' }, el('span', { class: 'linkcard' }, el('span', { class: 'fr', text: d.video.title }), el('span', { class: 'sub', text: d.video.src + ' · ' + d.video.dur + ' · откроется YouTube' })), ICON.out()),
+    el('a', { class: 'btn big', href: d.video.url, target: '_blank', rel: 'noopener' }, el('span', { class: 'linkcard' }, el('span', { class: 'fr', text: d.video.title }), el('span', { class: 'sub', text: d.video.src + ' · ' + d.video.dur + ' · откроется ' + (d.video.site || 'YouTube') })), ICON.out()),
     el('p', { class: 'lead small', text: d.task })));
   if (d.text) wrap.append(el('p', { class: 'small muted', style: 'margin:14px 0 6px', text: d.listen }),
     el('div', { class: 'play' },
@@ -1880,7 +1884,7 @@ function renderWeekText(day, step) {
   const u = UNITS[day.unit], w = day.wtext || {};
   const out = el('div', { class: 'feedback', hidden: true }), status = el('p', { class: 'small muted' });
   const wrap = el('div', {},
-    el('div', { class: 'panel', style: 'margin-top:0' }, el('div', { class: 'funlabel', text: 'TCF · письмо, задание 2 · ' + u.min + '–' + u.max + ' слов' }), el('p', { class: 'fr', style: 'margin:6px 0 0', text: u.task })),
+    el('div', { class: 'panel', style: 'margin-top:0' }, el('div', { class: 'funlabel', text: 'TCF · письмо, задание ' + (u.tcf || 2) + ' · ' + u.min + '–' + u.max + ' слов' }), el('p', { class: 'fr', style: 'margin:6px 0 0', text: u.task })),
     w.intro ? el('p', { class: 'lead', text: w.intro }) : null);
   if (step.final) return finalText(day, u, w, wrap);
   if (w.model) wrap.append(el('div', { class: 'panel' }, el('b', { text: 'Образец' }), el('p', { class: 'fr', style: 'margin:6px 0 0' }, w.model.split(/\[(.*?)\]/).map((x, i) => i % 2 ? el('u', { text: x }) : x))));
@@ -1901,13 +1905,13 @@ function finalText(day, u, w, wrap) {
   upd();
   ta.addEventListener('input', () => { UI.drafts[id] = ta.value; saveUI(); upd(); });
   const out = el('div', { class: 'feedback', hidden: true }), status = el('p', { class: 'small muted' });
-  const prompt = () => 'Ты — экзаменатор TCF tout public и преподаватель французского. Проверь мой текст для письменного задания 2 (я сейчас на уровне A2, цель — B1).\n'
+  const prompt = () => 'Ты — экзаменатор TCF tout public и преподаватель французского. Проверь мой текст для письменного задания ' + (u.tcf || 2) + ' (я сейчас на уровне ' + (u.level || 'A2, цель — B1') + ').\n'
     + 'Задание: «' + u.task + '»\nМой текст (' + wordCount(ta.value) + ' слов):\n«' + ta.value.trim() + '»\n\n'
     + 'Ответь по-русски, строго в таком виде:\nИСПРАВЛЕННЫЙ ТЕКСТ:\n(текст целиком, исправленные места выдели **жирным**)\n\n'
     + '3 ГЛАВНЫЕ ОШИБКИ:\n- (что было → как правильно → почему, одной строкой)\n\n'
     + 'ПО СЕТКЕ TCF: соответствие заданию и объёму, связность, лексика, грамматика — по одной строке, и итоговый уровень (A2 или B1).\n\n'
-    + 'ГРАММАТИКА НЕДЕЛИ: где я верно и где неверно использовала imparfait и passé composé, le / la / les с согласованием причастия, depuis / il y a / pendant.\n\n'
-    + 'ЧТО ДОБАВИТЬ: 1–2 идеи с примером фразы, не выходя за 150 слов.';
+    + 'ГРАММАТИКА НЕДЕЛИ: где я верно и где неверно использовала ' + (u.grammar || 'imparfait и passé composé, le / la / les с согласованием причастия, depuis / il y a / pendant') + '.\n\n'
+    + 'ЧТО ДОБАВИТЬ: 1–2 идеи с примером фразы, не выходя за ' + u.max + ' слов.';
   const save = () => {
     const v = ta.value.trim(); if (!v) return;
     delete UI.drafts[id]; saveUI(); ta.blur();
@@ -1947,7 +1951,7 @@ function renderWrap(day) {
     el('div', { class: 'panel' },
       el('b', { text: w.unit ? 'Faites le point: я умею…' : 'Сегодня я могу…' }),
       el('div', { class: 'checks' }, items.map((t, i) => el('label', { class: 'check' }, el('input', { type: 'checkbox', checked: !!can[i], onchange: () => toggle(i) }), el('span', { text: t }))))),
-    w.unit ? el('p', { class: 'small muted', text: essay ? 'Доказательство — текст недели: ' + wordCount(essay) + ' ' + plural(wordCount(essay), 'слово', 'слова', 'слов') + ', сохранён в шаге «Текст недели».' : 'Текст недели ещё не сохранён — он и есть доказательство пункта про блог-пост.' }) : null);
+    w.unit ? el('p', { class: 'small muted', text: essay ? 'Доказательство — текст недели: ' + wordCount(essay) + ' ' + plural(wordCount(essay), 'слово', 'слова', 'слов') + ', сохранён в шаге «Текст недели».' : 'Текст недели ещё не сохранён — он и есть доказательство пункта про текст недели.' }) : null);
 }
 
 /* ---------------- exercises ---------------- */
