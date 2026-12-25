@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
-"""Общая сборка месяцев по модели «неделя = юнит» (ноябрь и декабрь).
+"""Общая сборка месяцев по модели «неделя = юнит» (ноябрь — январь).
 
-build_month2.py и build_month3.py вызывают build(): каждый со своими днями и юнитами.
+build_month2.py, build_month3.py и build_month4.py вызывают build(): каждый со своими днями и юнитами.
 Все уроки юнитов перечислены в ALL_DAYS / ALL_UNITS: месяц берёт себе дни по датам.
 """
 import json, os, sys, collections
@@ -15,15 +15,20 @@ from nov_w4 import UNIT as UNIT4, DAYS as W4, TR as TR4  # noqa: E402
 from dec_w2 import UNIT as UNIT5, DAYS as W5, TR as TR5  # noqa: E402
 from dec_w3 import UNIT as UNIT6, DAYS as W6, TR as TR6  # noqa: E402
 from dec_w4 import UNIT as UNIT7, DAYS as W7, TR as TR7  # noqa: E402
+from jan_w1 import UNIT as UNIT8, DAYS as W8  # noqa: E402
+from jan_w2 import UNIT as UNIT9, DAYS as W9  # noqa: E402
+from jan_w3 import UNIT as UNIT10, DAYS as W10  # noqa: E402
+from jan_w4 import UNIT as UNIT11, DAYS as W11  # noqa: E402
+from jan_common import JTR  # noqa: E402  (заполняется при импорте недель января)
 from reading_quiz import READING  # noqa: E402
 from translations import TR as TR0  # noqa: E402
 from sentences import full_sentence  # noqa: E402
 
-KINDS = {"review", "doc", "observe", "theory", "exercises", "sprint", "course", "listening", "wtext", "wrap", "tcf", "reading", "film"}
-ALL_DAYS = W1 + W2 + W3 + W4 + W5 + W6 + W7
-ALL_UNITS = {str(u["id"]): u for u in (UNIT1, UNIT2, UNIT3, UNIT4, UNIT5, UNIT6, UNIT7)}
+KINDS = {"review", "doc", "observe", "theory", "exercises", "sprint", "course", "listening", "wtext", "wrap", "tcf", "reading", "film", "vocab"}
+ALL_DAYS = W1 + W2 + W3 + W4 + W5 + W6 + W7 + W8 + W9 + W10 + W11
+ALL_UNITS = {str(u["id"]): u for u in (UNIT1, UNIT2, UNIT3, UNIT4, UNIT5, UNIT6, UNIT7, UNIT8, UNIT9, UNIT10, UNIT11)}
 TR = dict(TR0)
-for t in (TR2, TR3, TR4, TR5, TR6, TR7):
+for t in (TR2, TR3, TR4, TR5, TR6, TR7, JTR):
     for k, v in t.items():
         TR.setdefault(k, v)
 
@@ -81,7 +86,7 @@ def prepare(d):
 PREPARED = [prepare(d) for d in ALL_DAYS]
 
 # Шаги, которые рендерят содержимое дня, должны его находить.
-NEED = {"doc": "doc", "observe": "observe", "theory": "theory", "exercises": "exercises", "sprint": "sprint", "wtext": "wtext", "wrap": "wrap"}
+NEED = {"doc": "doc", "observe": "observe", "theory": "theory", "exercises": "exercises", "sprint": "sprint", "wtext": "wtext", "wrap": "wrap", "vocab": "vocab"}
 for d in PREPARED:
     for s in d["steps"]:
         f = NEED.get(s["kind"])
@@ -121,9 +126,13 @@ for d in PREPARED:
 
 
 def lexicon(days):
-    """Перевод по нажатию: фразы-чанки и словарики чтения."""
+    """Перевод по нажатию: слова уроков (январь), фразы-чанки и словарики чтения."""
     lex = {}
     for d in days:
+        for w in d.get("vocab", []):
+            for f in w["forms"] + w["fr"].split(" / "):
+                f = f.split(" ", 1)[1] if f.split(" ", 1)[0] in ("un", "une", "le", "la", "les") and " " in f else f
+                lex.setdefault(f.lower().replace("’", "'"), {"lemma": w["fr"], "ru": w["ru"]})
         for fr, ru in d.get("doc", {}).get("chunks", []):
             lex.setdefault(fr.lower().replace("’", "'"), {"lemma": fr, "ru": ru})
         for s in d["steps"]:

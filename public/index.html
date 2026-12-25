@@ -96,6 +96,7 @@ a{color:var(--accent)}
 .btn.ghost{border-color:transparent;background:none;color:var(--muted);padding-inline:8px}
 .btn:disabled{opacity:.45;cursor:default}
 .btn.big{width:100%;justify-content:space-between;padding:16px 18px;border-radius:var(--r);font-size:16px}
+.btn svg{width:16px;height:16px;flex:none}
 .btn .sub{font-weight:400;color:var(--muted);font-size:13px}
 .btn.primary .sub{color:inherit;opacity:.8}
 .linkcard{display:flex;flex-direction:column;gap:4px;align-items:flex-start;text-align:left}
@@ -123,6 +124,7 @@ a{color:var(--accent)}
 
 /* vocab */
 .vocab{margin-top:14px;display:flex;flex-direction:column}
+.vsub{margin:20px 0 2px;font-size:15px}
 .vrow{display:grid;grid-template-columns:1fr auto;gap:2px 12px;padding:12px 0;border-bottom:1px solid var(--line)}
 .vrow .w{font-family:var(--serif);font-size:19px;display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
 .g{font-family:var(--sans);font-size:11px;font-weight:600;letter-spacing:.06em;color:var(--faint);border:1px solid var(--line);border-radius:4px;padding:0 5px}
@@ -813,7 +815,7 @@ const dueCards = () => { const p = reviewPool(); return p.old.concat(p.fresh); }
 /* ---------------- plan data ---------------- */
 let DATA = null, DAYS = {}, LEX = {}, TRS = {}, UNITS = {}, DATA_ERR = false, dataLoading = null;
 // Месяцы плана по порядку. Файл следующего месяца может ещё не существовать — тогда он просто пропускается.
-const MONTH_FILES = ['data/month1.json', 'data/month2.json', 'data/month3.json'];
+const MONTH_FILES = ['data/month1.json', 'data/month2.json', 'data/month3.json', 'data/month4.json'];
 function ensureData() {
   if (DATA || dataLoading) return;
   DATA_ERR = false;
@@ -1175,12 +1177,12 @@ function renderDay(day, isToday) {
   if (day.queue) put(root, isToday ? pauseNotice(day) : null, unitHead(day));
 
   const due = dueCards();
-  const reviewBlocking = !stepDone(day, { kind: 'review' }) && due.length > 0;
+  const reviewBlocking = day.steps.some(s => s.kind === 'review') && !stepDone(day, { kind: 'review' }) && due.length > 0;
   if (!UI.open[day.date]) { const f = day.steps.find(s => !stepDone(day, s)); UI.open[day.date] = f ? f.kind : null; }
   const list = el('div', { class: 'steps', style: 'margin-top:22px' });
   day.steps.forEach(step => list.append(renderStep(day, step, reviewBlocking)));
   root.append(list);
-  if (day.queue && day.unit && day.type === 'учебный') root.append(el('p', { class: 'small muted', style: 'margin-top:14px', text: 'Плохой день? Засчитывается и минимум: «Разгон» и TCF-спринт, 30 минут. Урок никуда не уйдёт — завтра сайт откроет его же.' }));
+  if (day.queue && day.unit && day.type === 'учебный') root.append(el('p', { class: 'small muted', style: 'margin-top:14px', text: 'Плохой день? Засчитывается и минимум: ' + (day.steps.some(s => s.kind === 'vocab') ? 'карточки и лексика, 40 минут' : '«Разгон» и TCF-спринт, 30 минут') + '. Урок никуда не уйдёт — завтра сайт откроет его же.' }));
   if (!day.ready) root.append(el('p', { class: 'lead small', text: 'Теория, упражнения и словарь этого дня появятся в следующем обновлении сайта. Аудирование, Pimsleur и чтение уже работают.' }));
   if (day.fun) root.append(funCard(day));
   return root;
@@ -1281,17 +1283,18 @@ const STEP_RENDER = {
   wtext: (day, step) => renderWeekText(day, step),
   wrap: (day) => renderWrap(day),
   theory: (day) => day.theory ? theoryList(day.theory) : el('div', {}, pending(), planBlock(day)),
-  vocab: (day) => {
+  vocab: (day, step) => {
     if (!day.vocab) return el('div', {}, pending(), planBlock(day));
     const inDeck = day.vocab.filter(w => Store.cards[w.id]).length;
     return el('div', {},
-      el('p', { class: 'lead' }, day.vocab.length + ' ' + plural(day.vocab.length, 'слово', 'слова', 'слов') + '. Произнеси каждое вслух вместе с озвучкой. Рядом — подсказка русскими буквами: ударение во французском всегда на последний слог, «н» после гласной не произносится, а делает гласную носовой. ',
+      el('p', { class: 'lead' }, day.vocab.length + ' ' + plural(day.vocab.length, 'слово', 'слова', 'слов') + '. ' + (step.task || 'Произнеси каждое вслух вместе с озвучкой.') + (day.vocab.some(w => w.tr) ? ' Рядом — подсказка русскими буквами: ударение во французском всегда на последний слог, «н» после гласной не произносится, а делает гласную носовой.' : '') + ' ',
         inDeck ? el('span', { text: 'В карточках: ' + inDeck + '.' }) : 'После «Готово» все слова попадут в карточки, первое повторение — завтра.'),
-      el('div', { class: 'vocab' }, day.vocab.map(w => el('div', { class: 'vrow' },
+      step.links ? el('div', { class: 'line', style: 'margin-top:12px' }, step.links.map(([l, u]) => el('a', { class: 'btn', href: u, target: '_blank', rel: 'noopener' }, l, ICON.out()))) : null,
+      el('div', { class: 'vocab' }, day.vocab.map((w, i) => [w.sub && (!i || day.vocab[i - 1].sub !== w.sub) ? el('h3', { class: 'vsub', text: w.sub }) : null, el('div', { class: 'vrow' },
         el('div', { class: 'w' }, w.fr, w.g ? el('span', { class: 'g', text: w.g === 'm' ? 'm.' : 'f.' }) : null, w.tr ? el('span', { class: 'tsc', text: w.tr }) : null),
         speakBtn(w.fr.replace(/ \/ /g, ', ').replace(/\(e\)/, '').replace(/ … /, ' ')),
         el('div', { class: 't', text: w.ru }),
-        w.ex ? el('div', { class: 'e' }, frText(w.ex), ' — ', w.exRu) : null))));
+        w.ex ? el('div', { class: 'e' }, frText(w.ex), ' — ', w.exRu) : null)])));
   },
   exercises: (day) => day.exercises ? renderExercises(day) : el('div', {}, pending(), planBlock(day)),
   listening: (day, step) => el('div', {},
@@ -1619,10 +1622,10 @@ function unitHead(day) {
   const u = UNITS[day.unit];
   const intro = day.intro ? el('div', { class: 'notice' }, el('p', { text: day.intro })) : null;
   if (!u) return intro;
-  // Повторение и симуляция в конце месяца: день юнита со своим вступлением.
-  if (intro) return intro;
+  // Повторение и симуляция в конце месяца: день юнита со своим вступлением. В первый день юнита вступление стоит над панелью недели.
+  if (intro && !day.unitStart) return intro;
   if (!day.unitStart) return el('p', { class: 'small muted', style: 'margin:14px 0 0' }, 'Юнит ' + u.id + ' · ', el('span', { class: 'fr', text: u.name }), ' · ' + u.situation);
-  return el('section', { class: 'panel unit' },
+  const panel = el('section', { class: 'panel unit' },
     el('div', { class: 'funlabel', text: 'Юнит ' + u.id + ' · открытие недели' }),
     el('h2', { class: 'fr', text: u.name }),
     el('p', { text: u.situation }),
@@ -1630,6 +1633,7 @@ function unitHead(day) {
     el('ul', {}, u.can.map(c => el('li', { text: c }))),
     el('p', {}, el('b', { text: 'Текст недели. ' }), el('span', { class: 'fr', text: '« ' + u.task + ' »' })),
     el('p', { class: 'small muted', text: 'Писать с нуля не придётся: каркас из 5 частей заполняется короткими ответами в упражнениях, к субботе наберётся черновик.' }));
+  return intro ? el('div', {}, intro, panel) : panel;
 }
 
 // Документ дня: текст или видео, вопросы TCF, охота на формы, фразы в карточки.
